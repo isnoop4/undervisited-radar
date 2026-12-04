@@ -1,90 +1,48 @@
-// Undervisited Radar: rank the eligible games most likely to pass 100,000 visits in 30 days.
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
-
-type Game = {
-  id: string;
-  visits: number;
-  favorites: number;
-  avg_session_min: number;
-  days_since_release: number;
-  daily_visits: number[];
-};
-
-const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
-
-// Largest day-over-day ratio: a one-day spike shows as a big jump.
-function jump(days: number[]): number {
-  let top = 0;
-  for (let i = 1; i < days.length; i++) top = Math.max(top, days[i] / (days[i - 1] + 1));
-  return top;
+const S = (a) => a.reduce((x, y) => x + y, 0);
+const J = (d) => d.slice(1).every((v, i) => v / (d[i] + 1) < 2.6);
+for (const e of readdirSync("/input")) {
+if (e.endsWith(".in")) {
+let o = [];
+try {
+const G = JSON.parse(readFileSync("/input/" + e)).games;
+let s = 0;
+let c = 0;
+for (const g of G) {
+const d = g.daily_visits;
+if (Array.isArray(d) && g.days_since_release > 60 && J(d)) {
+s += Math.log((S(d.slice(d.length / 2)) + 1) / (S(d.slice(0, d.length / 2)) + 1));
+c++;
 }
-
-function rank(text: string): string[] {
-  const games: Game[] = JSON.parse(text).games;
-
-  // Platform drift: how the established games' second week compares with their first.
-  const drifts: number[] = [];
-  for (const g of games) {
-    const d = g.daily_visits;
-    if (Array.isArray(d) && g.days_since_release > 60 && jump(d) < 2.6) {
-      const half = d.length >> 1;
-      drifts.push(Math.log((sum(d.slice(half)) + 1) / (sum(d.slice(0, half)) + 1)));
-    }
-  }
-  const drift = drifts.length ? sum(drifts) / drifts.length : 0;
-
-  const scored: [number, string][] = [];
-  let growers = 0;
-  for (const g of games) {
-    // Only games under 25,000 visits may be picked; skip any record that is not usable.
-    if (typeof g.id !== "string" || !Array.isArray(g.daily_visits) || !(g.visits < 25000)) continue;
-    const n = Math.max(1, Math.min(g.daily_visits.length, g.days_since_release));
-    const days = g.daily_visits.slice(-n);
-    const logs = days.map((v) => Math.log(v + 1));
-    const mean = sum(logs) / n;
-    const mid = (n - 1) / 2;
-    let slope = 0;
-    if (n > 2) {
-      let up = 0;
-      let down = 0;
-      logs.forEach((y, i) => {
-        up += (i - mid) * (y - mean);
-        down += (i - mid) ** 2;
-      });
-      slope = up / down;
-    }
-    const need = Math.log(100000 - g.visits);
-    const fav = Math.log(g.favorites / Math.max(1, g.visits) + 0.01);
-    const session = Math.log(g.avg_session_min + 1);
-    if (g.days_since_release < 8) {
-      // New launch: noisy, so its forecast carries a wider error.
-      const last = days.slice(-3);
-      const level = Math.log(sum(last) / last.length + 1);
-      const trend = Math.max(-0.3, Math.min(0.4, slope));
-      const future = 4.85 + 0.81 * level + 1.94 * drift + 0.28 * fav + 0.32 * session - 0.11 * n + 3.56 * trend;
-      scored.push([(future - need) / 0.81, g.id]);
-    } else if (jump(days) < 2.6 && slope >= 0.06) {
-      // Steady grower: extend the fitted trend from today's fitted level.
-      growers++;
-      const future = 3.08 + mean + slope * mid + 9.04 * slope + 0.25 * drift + 0.34 * fav + 0.41 * session;
-      scored.push([(future - need) / 0.51, g.id]);
-    }
-  }
-
-  // The kind of week sets how many picks are worth making.
-  const week = drift + growers / 250;
-  const count = week < -0.09 ? 0 : week < 0.03 ? 2 : week < 0.065 ? 3 : week < 0.2 ? 5 : 10;
-  const seen = new Set<string>();
-  const usable = scored.filter(([score, id]) => Number.isFinite(score) && !seen.has(id) && seen.add(id));
-  usable.sort((a, b) => b[0] - a[0] || (a[1] < b[1] ? -1 : 1));
-  return usable.slice(0, count).map((pick) => pick[1]);
 }
-
-for (const file of readdirSync("/input")) {
-  if (!file.endsWith(".in")) continue;
-  let picks: string[] = [];
-  try {
-    picks = rank(readFileSync("/input/" + file, "utf8"));
-  } catch {}
-  writeFileSync("/output/" + file.slice(0, -3) + ".out", JSON.stringify(picks));
+const D = c ? s / c : 0;
+const m = new Map();
+let k = 0;
+for (const g of G.reverse()) {
+const v = g.visits;
+const r = g.days_since_release;
+if (typeof g.id == "string" && Array.isArray(g.daily_visits) && v < 25000) {
+const n = Math.max(1, Math.min(g.daily_visits.length, r));
+const d = g.daily_visits.slice(-n);
+const b = d.slice(-3);
+const l = d.map((x) => Math.log(x + 1));
+const a = S(l) / n;
+const h = (n - 1) / 2;
+const p = n > 2 ? S(l.map((y, i) => (i - h) * (y - a))) / S(l.map((y, i) => (i - h) ** 2)) : 0;
+const q = Math.log(1e5 - v);
+const f = Math.log(g.favorites / Math.max(1, v) + 0.01);
+const t = Math.log(g.avg_session_min + 1);
+const z = r < 8
+? (4.85 + 0.81 * Math.log(S(b) / b.length + 1) + 1.94 * D + 0.28 * f + 0.32 * t - 0.11 * n + 3.56 * Math.max(-0.3, Math.min(0.4, p)) - q) / 0.81
+: J(d) && p >= 0.06 && ++k
+? (3.08 + a + p * h + 9.04 * p + 0.25 * D + 0.34 * f + 0.41 * t - q) / 0.51
+: NaN;
+if (isFinite(z)) m.set(g.id, z);
+}
+}
+const w = D + k / 250;
+o = [...m.keys()].sort().sort((x, y) => m.get(y) - m.get(x)).slice(0, w < -0.09 ? 0 : w < 0.03 ? 2 : w < 0.065 ? 3 : w < 0.2 ? 5 : 10);
+} catch {}
+writeFileSync("/output/" + e.slice(0, -3) + ".out", JSON.stringify(o));
+}
 }
