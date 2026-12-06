@@ -1,48 +1,42 @@
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
-const S = (a) => a.reduce((x, y) => x + y, 0);
-const J = (d) => d.slice(1).every((v, i) => v / (d[i] + 1) < 2.6);
-for (const e of readdirSync("/input")) {
-if (e.endsWith(".in")) {
-let o = [];
-try {
-const G = JSON.parse(readFileSync("/input/" + e)).games;
-let s = 0;
-let c = 0;
-for (const g of G) {
-const d = g.daily_visits;
-if (Array.isArray(d) && g.days_since_release > 60 && J(d)) {
-s += Math.log((S(d.slice(d.length / 2)) + 1) / (S(d.slice(0, d.length / 2)) + 1));
-c++;
-}
-}
-const D = c ? s / c : 0;
-const m = new Map();
-let k = 0;
-for (const g of G.reverse()) {
-const v = g.visits;
-const r = g.days_since_release;
-if (typeof g.id == "string" && Array.isArray(g.daily_visits) && v < 25000) {
-const n = Math.max(1, Math.min(g.daily_visits.length, r));
-const d = g.daily_visits.slice(-n);
-const b = d.slice(-3);
-const l = d.map((x) => Math.log(x + 1));
-const a = S(l) / n;
-const h = (n - 1) / 2;
-const p = n > 2 ? S(l.map((y, i) => (i - h) * (y - a))) / S(l.map((y, i) => (i - h) ** 2)) : 0;
-const q = Math.log(1e5 - v);
-const f = Math.log(g.favorites / Math.max(1, v) + 0.01);
-const t = Math.log(g.avg_session_min + 1);
-const z = r < 8
-? (4.85 + 0.81 * Math.log(S(b) / b.length + 1) + 1.94 * D + 0.28 * f + 0.32 * t - 0.11 * n + 3.56 * Math.max(-0.3, Math.min(0.4, p)) - q) / 0.81
-: J(d) && p >= 0.06 && ++k
-? (3.08 + a + p * h + 9.04 * p + 0.25 * D + 0.34 * f + 0.41 * t - q) / 0.51
-: NaN;
-if (isFinite(z)) m.set(g.id, z);
-}
-}
-const w = D + k / 250;
-o = [...m.keys()].sort().sort((x, y) => m.get(y) - m.get(x)).slice(0, w < -0.09 ? 0 : w < 0.03 ? 2 : w < 0.065 ? 3 : w < 0.2 ? 5 : 10);
-} catch {}
-writeFileSync("/output/" + e.slice(0, -3) + ".out", JSON.stringify(o));
-}
-}
+import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
+  const file = argv => argv.reduce((a, b) => a+b, 0);
+  const queue = argv => argv.slice(1).every((path, i) => path/(argv[i]+1)<2.6);
+  for (const arg of readdirSync('/input')) {
+  if (arg.slice(-3)==='.in') {
+  let lines = [];
+  try {
+  const rows = JSON.parse(readFileSync('/input/'+arg)).games;
+  let d = 0;
+  let total = 0;
+  for (const row of rows) {
+    const argv = row.daily_visits;
+  if (argv instanceof Array&&row.days_since_release>60&&queue(argv)) {
+  d += Math.log((file(argv.slice(argv.length/2))+1)/(file(argv.slice(0, argv.length/2))+1));
+  total += 1;
+  }
+  }
+  d /= total || 1;
+  const memo = new Map();
+  let t = 0;
+  for (const row of rows.reverse()) {
+  const path = row.visits;
+  const name = row.days_since_release;
+  if (typeof row.id==='string'&&row.daily_visits instanceof Array&&path<25000) {
+  const n = Math.max(1, Math.min(row.daily_visits.length, name));
+  const argv = row.daily_visits.slice(-n);
+  const text = argv.map(x => Math.log(x + 1));
+  const a = file(text)/n;
+  const r = (n-1)/2;
+  const v = n>2?file(text.map((h, i) => (i-r)*(h-a)))/file(text.map((h, i) => (i-r)**2)):0;
+  const dist = Math.log(row.favorites/Math.max(1, path)+.01);
+  const or = Math.log(row.avg_session_min+1);
+  const value = name<8?Math.log(file(argv.slice(-3))/Math.min(3, argv.length)+1)+(4.85+1.94*d+.28*dist+.32*or-.11*n+3.56*Math.max(-.3, Math.min(.4, v))-Math.log(1e5-path))/.81:queue(argv)&&v>=.06&&++t?(3.08+a+v*(r+9.04)+.25*d+.34*dist+.41*or-Math.log(1e5-path))/.51:0/0;
+  if (isFinite(value)) memo.set(row.id, value);
+  }
+  }
+  const p=100*d+.4*t;
+  lines = [...memo.keys()].sort().sort((a, b) => memo.get(b)-memo.get(a)).slice(0, p<-9?0:p<3?2:p<6.5?3:p<20?5:10);
+  } catch{}
+  writeFileSync('/output/'+arg.slice(0, -2)+'out', JSON.stringify(lines));
+  }
+  }
